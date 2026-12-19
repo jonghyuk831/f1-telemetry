@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="F1 Telemetry" />
+  <meta name="theme-color" content="#12161F" />
+  <title>F1 Telemetry Analyzer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app-root">
+    <!-- Top Header Bar -->
+    <header id="top-header">
+      <div class="header-left">
+        <span class="brand-badge">F1</span>
+        <select id="sel-year" aria-label="Year"></select>
+        <select id="sel-gp" aria-label="Grand Prix">
+          <option value="">Loading Grand Prix...</option>
+        </select>
+        <select id="sel-session" aria-label="Session">
+          <option value="">...</option>
+        </select>
+        <button id="btn-load" class="btn-accent" type="button">Load</button>
+      </div>
+
+      <div class="header-right">
+        <span id="badge-lap" class="hud-pill lap-pill">NO SESSION</span>
+        <span id="lbl-elapsed" class="hud-mono">ELAPSED --:--:--</span>
+        <span id="lbl-utc" class="hud-utc">--:--:-- UTC</span>
+        <span id="badge-status" class="hud-pill status-idle">● READY</span>
+      </div>
+    </header>
+
+    <!-- Welcome Empty State -->
+    <main id="welcome-view" class="panel-card">
+      <div class="welcome-inner">
+        <div class="welcome-badge">F1 TELEMETRY ANALYZER</div>
+        <h1>분석할 그랑프리 세션을 선택해 주세요</h1>
+        <p class="welcome-desc">상단 헤더에서 연도 · 그랑프리 · 세션을 선택한 뒤 우측의 <strong>Load</strong> 버튼을 누르면 대시보드가 시작됩니다.</p>
+        <div id="welcome-status" class="welcome-status">그랑프리 목록을 불러오는 중...</div>
+        <div class="welcome-hints">
+          터치 컨트롤(트랙 하단) 및 키보드 지원 &nbsp;|&nbsp; Space: 일시정지/재생 · ←/→: ±1초 · Shift+←/→: ±5초
+        </div>
+      </div>
+    </main>
+
+    <!-- Active 3-Column Dashboard -->
+    <main id="dashboard-view" class="hidden">
+      <!-- Column 1: Live Timing Tower -->
+      <section id="panel-timing" class="panel-card col-panel active-mobile-pane">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <span class="panel-title">LIVE TIMING</span>
+            <span id="lbl-sel-count" class="muted-count"></span>
+          </div>
+          <div class="pill-group">
+            <button id="btn-sort-live" class="pill-btn active" type="button">Live</button>
+            <button id="btn-sort-team" class="pill-btn" type="button">Team</button>
+            <button id="btn-gap-mode" class="pill-btn" type="button" title="Gap to Leader / Interval">Gap</button>
+          </div>
+        </div>
+
+        <div class="timing-controls">
+          <input id="inp-search" type="search" placeholder="Filter driver, number, team..." autocomplete="off" />
+          <div id="race-quick-actions" class="quick-actions">
+            <button id="btn-sel-all" class="mini-btn" type="button">All</button>
+            <button id="btn-sel-none" class="mini-btn" type="button">None</button>
+            <button id="btn-sel-top5" class="mini-btn" type="button">Top 5</button>
+            <button id="btn-sel-top10" class="mini-btn" type="button">Top 10</button>
+            <select id="sel-team-toggle" class="mini-select" aria-label="Toggle Team">
+              <option value="">Teams ▾</option>
+            </select>
+          </div>
+          <div id="quali-quick-actions" class="quick-actions hidden">
+            <span class="quali-hint">Tap rows to compare up to 2 drivers</span>
+            <button id="btn-sel-clear" class="mini-btn" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="timing-table-wrap">
+          <table id="timing-table">
+            <thead>
+              <tr>
+                <th class="col-chk">✓</th>
+                <th class="col-pos">POS</th>
+                <th class="col-drv">DRIVER</th>
+                <th id="th-gap" class="col-gap">GAP</th>
+                <th class="col-tyre">TYRE</th>
+                <th class="col-pit">PIT</th>
+              </tr>
+            </thead>
+            <tbody id="timing-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="timing-footer" class="timing-footer">
+          <label class="recent-check">
+            <input id="chk-recent-laps" type="checkbox" />
+            <span>Show Recent 5 Laps</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Column 2: Live Track Map (+ Mini-Sector in Quali/FP) -->
+      <section id="panel-track" class="col-panel track-column">
+        <div class="panel-card track-card">
+          <div class="panel-header compact">
+            <span id="lbl-track-title" class="panel-title">LIVE TRACK MAP</span>
+            <div class="pill-group">
+              <button id="btn-track-autofit" class="pill-btn active" type="button">Auto Fit</button>
+              <button id="btn-track-rotate" class="pill-btn" type="button">↻ 90°</button>
+            </div>
+          </div>
+
+          <!-- Flag & Weather HUD Strip -->
+          <div id="status-weather-strip" class="status-weather-strip">
+            <span id="badge-flag" class="flag-badge flag-green">● TRACK CLEAR</span>
+            <span id="lbl-weather" class="weather-text">Weather: --</span>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="canvas-track"></canvas>
+          </div>
+
+          <!-- Compact Touch Playback Bar (for iPad without keyboard) -->
+          <div class="touch-playback-bar">
+            <button id="btn-rw5" class="touch-btn" type="button">-5s</button>
+            <button id="btn-rw1" class="touch-btn" type="button">-1s</button>
+            <button id="btn-playpause" class="touch-btn play-btn" type="button">❚❚ Pause</button>
+            <button id="btn-fw1" class="touch-btn" type="button">+1s</button>
+            <button id="btn-fw5" class="touch-btn" type="button">+5s</button>
+          </div>
+        </div>
+
+        <!-- Mini-Sector Map (Quali/FP only) -->
+        <div id="minisector-card" class="panel-card minisector-card hidden">
+          <div class="panel-header compact">
+            <span class="panel-title">MINI-SECTOR COMPARISON</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-minisector"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3: Tabbed Analytics Dashboard -->
+      <section id="panel-analytics" class="panel-card col-panel analytics-column">
+        <div id="analytics-tabbar" class="tabbar"></div>
+
+        <!-- Hover Readout Bar (Quali/FP Telemetry tab only) -->
+        <div id="hover-readout" class="hover-readout hidden">
+          <span class="muted-hint">텔레메트리 차트를 터치하거나 마우스를 올리면 델타·속도와 트랙 위치가 동시에 표시됩니다.</span>
+        </div>
+
+        <div id="analytics-canvas-wrap" class="canvas-wrap analytics-body">
+          <canvas id="canvas-analytics"></canvas>
+        </div>
+
+        <div id="sector-stats-wrap" class="sector-stats-wrap hidden">
+          <div id="sector-banner" class="sector-banner">Select 1 or 2 drivers from Live Timing to inspect sector splits &amp; speed metrics.</div>
+          <div class="sector-table-scroll">
+            <table id="sector-table">
+              <thead>
+                <tr>
+                  <th>METRIC</th>
+                  <th id="th-s-d1">DRIVER 1</th>
+                  <th id="th-s-d2">DRIVER 2</th>
+                  <th id="th-s-dlt">DELTA</th>
+                </tr>
+              </thead>
+              <tbody id="sector-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Portrait / Narrow Mobile Bottom Tab Bar -->
+    <nav id="mobile-nav" class="mobile-nav hidden">
+      <button class="mobile-nav-btn active" data-pane="panel-timing" type="button">Timing</button>
+      <button class="mobile-nav-btn" data-pane="panel-track" type="button">Track</button>
+      <button class="mobile-nav-btn" data-pane="panel-analytics" type="button">Analytics</button>
+    </nav>
+  </div>
+
+  <script src="./api.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./renderer.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
